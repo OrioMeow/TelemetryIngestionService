@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: smart-valve
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/smart_valve
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: smart-valve-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        max.poll.records: 100
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+smart-valve:
+  kafka:
+    telemetry-topic: valve.telemetry
+    alerts-topic: valve.alerts
+
+logging:
+  level:
+    com.smartvalve: INFO
