@@ -13,9 +13,10 @@ import lombok.NoArgsConstructor;
 public class AlertStateTransition {
 
     private AlertStateKey key;
-    private AlertStatus expectedStatus;
+    private AlertStatus originalStatus;
     private AlertStatus targetStatus;
     private double value;
     private double threshold;
+    private long sequenceNumber;
     private AlertEvent event;
 }

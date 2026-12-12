@@ -20,6 +20,7 @@ public class AlertStateDocument {
     private AlertStatus status;
     private Double lastValue;
     private Double threshold;
+    private Long lastSequenceNumber;
     private Instant lastTelemetryTimestamp;
     private String lastTransitionId;
     private Instant updatedAt;

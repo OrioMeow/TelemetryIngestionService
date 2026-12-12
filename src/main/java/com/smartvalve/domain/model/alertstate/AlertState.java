@@ -18,6 +18,7 @@ public class AlertState {
     private AlertStatus status;
     private Double lastValue;
     private Double threshold;
+    private Long lastSequenceNumber;
     private Instant lastTelemetryTimestamp;
     private Instant updatedAt;
 

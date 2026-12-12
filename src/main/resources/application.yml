@@ -4,6 +4,7 @@ spring:
   data:
     mongodb:
       uri: mongodb://localhost:27017/smart_valve
+      auto-index-creation: true
   kafka:
     bootstrap-servers: localhost:9092
     consumer:
