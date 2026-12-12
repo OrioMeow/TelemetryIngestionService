@@ -1,5 +1,6 @@
 package com.smartvalve.application.service;
 
+import com.smartvalve.config.observability.SmartValveMetrics;
 import com.smartvalve.domain.enums.AlertRule;
 import com.smartvalve.domain.enums.AlertStatus;
 import com.smartvalve.domain.enums.SaveTelemetryResult;
@@ -47,6 +48,8 @@ public class ProcessTelemetryService implements TelemetryProcessorPort {
     private AlertStatePort alertStatePort;
     @Resource
     private AlertEventPublisherPort alertEventPublisherPort;
+    @Resource
+    private SmartValveMetrics metrics;
 
     private final AlertEvaluationService alertEvaluationService = new AlertEvaluationService();
 
@@ -85,6 +88,7 @@ public class ProcessTelemetryService implements TelemetryProcessorPort {
                 .map(result -> result.getTransition().getEvent())
                 .collect(Collectors.toList());
         alertEventPublisherPort.publishAll(eventsToPublish);
+        metrics.countPublishedAlert(eventsToPublish);
     }
 
     private List<TelemetryReading> deduplicateInput(List<TelemetryReading> readings) {
@@ -100,11 +104,14 @@ public class ProcessTelemetryService implements TelemetryProcessorPort {
         if (profile == null) {
             log.warn("Discard reading because {}: deviceId={}, sequenceNumber={}",
                     DEVICE_PROFILE_NOT_FOUND, reading.getDeviceId(), reading.getSequenceNumber());
+            metrics.countInvalidTelemetry(DEVICE_PROFILE_NOT_FOUND.name());
             return false;
         }
         if (!isValidProfile(profile)) {
-            log.warn("Discard reading because {}: deviceId={}, sequenceNumber={}, profile={}",
-                    INVALID_DEVICE_PROFILE, reading.getDeviceId(), reading.getSequenceNumber(), profile);
+            log.warn("Discard reading because {}: deviceId={}, sequenceNumber={}, maxPressureBar={}, maxTemperatureCelsius={}, minBatteryPercent={}",
+                    INVALID_DEVICE_PROFILE, reading.getDeviceId(), reading.getSequenceNumber(),
+                    profile.getMaxPressureBar(), profile.getMaxTemperatureCelsius(), profile.getMinBatteryPercent());
+            metrics.countInvalidTelemetry(INVALID_DEVICE_PROFILE.name());
             return false;
         }
         return true;

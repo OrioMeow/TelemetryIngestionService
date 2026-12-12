@@ -2,6 +2,7 @@ package com.smartvalve.adapter.in.kafka;
 
 import com.smartvalve.adapter.in.kafka.converter.TelemetryMessageConverter;
 import com.smartvalve.adapter.in.kafka.dto.TelemetryMessage;
+import com.smartvalve.config.observability.SmartValveMetrics;
 import com.smartvalve.domain.model.telemetry.TelemetryReading;
 import com.smartvalve.domain.port.in.TelemetryProcessorPort;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -36,6 +37,8 @@ public class TelemetryKafkaConsumer {
     private Validator validator;
     @Resource
     private TelemetryProcessorPort telemetryProcessorPort;
+    @Resource
+    private SmartValveMetrics metrics;
 
     @KafkaListener(
             topics = "${smart-valve.kafka.telemetry-topic}",
@@ -58,6 +61,7 @@ public class TelemetryKafkaConsumer {
         } catch (JsonProcessingException ex) {
             log.warn("Discard reading because {}: topic={}, partition={}, offset={}",
                     MALFORMED_JSON, record.topic(), record.partition(), record.offset());
+            metrics.countInvalidTelemetry(MALFORMED_JSON.name());
             return Optional.empty();
         }
 
@@ -65,6 +69,7 @@ public class TelemetryKafkaConsumer {
         if (reason != null) {
             log.warn("Discard reading because {}: detail={}, topic={}, partition={}, offset={}",
                     INVALID_FIELD_VALUE, reason, record.topic(), record.partition(), record.offset());
+            metrics.countInvalidTelemetry(INVALID_FIELD_VALUE.name());
             return Optional.empty();
         }
 
