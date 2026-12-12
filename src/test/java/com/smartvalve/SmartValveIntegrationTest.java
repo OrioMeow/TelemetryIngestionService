@@ -53,6 +53,7 @@ class SmartValveIntegrationTest {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers);
         registry.add("spring.data.mongodb.uri", mongo::getReplicaSetUrl);
+        registry.add("smart-valve.alert.rolling-window-size", () -> "0");
     }
 
     @BeforeEach
@@ -199,7 +200,7 @@ class SmartValveIntegrationTest {
     }
 
     @Test
-    void shouldSuppressSpikeWhenFullRollingWindowAverageIsNormal() throws Exception {
+    void shouldPublishSpikeWhenRollingWindowIsDisabled() throws Exception {
         try (KafkaProducer<String, String> producer = producer();
              KafkaConsumer<String, String> alertConsumer = alertConsumer()) {
             subscribeToAlertsFromNow(alertConsumer);
@@ -218,9 +219,10 @@ class SmartValveIntegrationTest {
                     "pressureBar":10.0,"temperatureCelsius":41.2,"batteryPercent":37}
                     """)).get();
 
+            ConsumerRecord<String, String> raised =
+                    KafkaTestUtils.getSingleRecord(alertConsumer, "valve.alerts", Duration.ofSeconds(20));
+            Assertions.assertThat(raised.value()).contains("ALERT_RAISED", "MAX_PRESSURE", "WARNING");
             awaitTelemetryCount(5);
-            assertNoAlertPublished(alertConsumer);
-            Assertions.assertThat(mongoTemplate.getCollection("alert_states").countDocuments()).isZero();
         }
     }
 

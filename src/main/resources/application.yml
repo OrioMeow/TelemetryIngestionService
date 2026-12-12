@@ -24,7 +24,7 @@ smart-valve:
     telemetry-topic: valve.telemetry
     alerts-topic: valve.alerts
   alert:
-    rolling-window-size: 5
+    rolling-window-size: 0
 
 logging:
   level:
