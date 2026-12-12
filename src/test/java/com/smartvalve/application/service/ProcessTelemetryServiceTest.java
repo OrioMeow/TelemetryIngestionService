@@ -46,6 +46,8 @@ class ProcessTelemetryServiceTest {
     private AlertStatePort alertStatePort;
     @Mock
     private AlertEventPublisherPort alertEventPublisherPort;
+    @Mock
+    private SmartValveMetrics metrics;
     @InjectMocks
     private ProcessTelemetryService service;
 
