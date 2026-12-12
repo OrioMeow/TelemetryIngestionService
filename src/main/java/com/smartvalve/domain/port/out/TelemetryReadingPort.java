@@ -10,4 +10,6 @@ import java.util.Map;
 public interface TelemetryReadingPort {
 
     Map<TelemetryIdentity, SaveTelemetryResult> saveAllIfNotExists(List<TelemetryReading> readings);
+
+    List<TelemetryReading> findLatestByDeviceIdAndSequenceNumber(String deviceId, long sequenceNumber, int limit);
 }

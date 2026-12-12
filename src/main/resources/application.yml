@@ -23,6 +23,8 @@ smart-valve:
   kafka:
     telemetry-topic: valve.telemetry
     alerts-topic: valve.alerts
+  alert:
+    rolling-window-size: 5
 
 logging:
   level:

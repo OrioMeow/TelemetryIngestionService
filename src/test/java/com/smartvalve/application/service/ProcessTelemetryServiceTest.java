@@ -1,14 +1,12 @@
 package com.smartvalve.application.service;
 
 import com.smartvalve.config.observability.SmartValveMetrics;
-import com.smartvalve.domain.enums.AlertEventType;
-import com.smartvalve.domain.enums.AlertRule;
-import com.smartvalve.domain.enums.AlertSeverity;
-import com.smartvalve.domain.enums.SaveTelemetryResult;
+import com.smartvalve.domain.enums.*;
 import com.smartvalve.domain.model.alertevent.AlertEvent;
 import com.smartvalve.domain.model.alertevent.AlertRaisedEvent;
 import com.smartvalve.domain.model.alertstate.AlertStateTransition;
 import com.smartvalve.domain.model.alertstate.AlertStateUpdateResult;
+import com.smartvalve.domain.model.alertstate.AlertStateKey;
 import com.smartvalve.domain.model.deviceprofile.DeviceProfile;
 import com.smartvalve.domain.model.telemetry.TelemetryIdentity;
 import com.smartvalve.domain.model.telemetry.TelemetryReading;
@@ -34,6 +32,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +49,10 @@ class ProcessTelemetryServiceTest {
     private AlertEventPublisherPort alertEventPublisherPort;
     @Mock
     private SmartValveMetrics metrics;
+    @Mock
+    private TelemetrySmoothingService telemetrySmoothingService;
+    @Mock
+    private AlertTransitionService alertTransitionService;
     @InjectMocks
     private ProcessTelemetryService service;
 
@@ -76,6 +79,12 @@ class ProcessTelemetryServiceTest {
                 }
             }
             return matched;
+        });
+        lenient().when(telemetrySmoothingService.smooth(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(alertTransitionService.calculate(any(), any(), any())).thenAnswer(invocation -> {
+            List<TelemetryReading> readings = invocation.getArgument(0);
+            Map<AlertStateKey, com.smartvalve.domain.model.alertstate.AlertState> existingStates = invocation.getArgument(2);
+            return new AlertTransitionService().calculate(readings, deviceProfiles, existingStates);
         });
     }
 
@@ -164,15 +173,20 @@ class ProcessTelemetryServiceTest {
     }
 
     @Test
-    void shouldBuildBatchTransitionsInSequenceOrderForSameDevice() {
+    void shouldPassEvaluationReadingsToTransitionService() {
         TelemetryReading clearsNothing = reading("profile-valid-1", 3, 7.0, 41.2, 37);
         TelemetryReading raisesPressure = reading("profile-valid-1", 1, 8.6, 41.2, 37);
         TelemetryReading clearsPressure = reading("profile-valid-1", 2, 7.0, 41.2, 37);
+        TelemetryReading smoothedRaisesPressure = reading("profile-valid-1", 1, 8.8, 41.2, 37);
+        TelemetryReading smoothedClearsPressure = reading("profile-valid-1", 2, 7.0, 41.2, 37);
+        TelemetryReading smoothedClearsNothing = reading("profile-valid-1", 3, 7.0, 41.2, 37);
         Map<TelemetryIdentity, SaveTelemetryResult> saveResults = new LinkedHashMap<>();
         saveResults.put(clearsNothing.identity(), SaveTelemetryResult.CREATED);
         saveResults.put(raisesPressure.identity(), SaveTelemetryResult.CREATED);
         saveResults.put(clearsPressure.identity(), SaveTelemetryResult.CREATED);
         when(telemetryReadingPort.saveAllIfNotExists(any())).thenReturn(saveResults);
+        when(telemetrySmoothingService.smooth(any())).thenReturn(
+                List.of(smoothedClearsNothing, smoothedRaisesPressure, smoothedClearsPressure));
         when(alertStatePort.findByKeys(any())).thenReturn(Collections.emptyMap());
         when(alertStatePort.updateAllIfCurrent(any())).thenAnswer(invocation ->
                 successfulUpdates(invocation.getArgument(0)));
@@ -188,6 +202,12 @@ class ProcessTelemetryServiceTest {
         verify(alertEventPublisherPort).publishAll(eventCaptor.capture());
         assertThat(eventCaptor.getValue()).extracting(AlertEvent::getEventType)
                 .containsExactly(AlertEventType.ALERT_RAISED, AlertEventType.ALERT_CLEARED);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<TelemetryReading>> builderReadingsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(alertTransitionService).calculate(builderReadingsCaptor.capture(), any(), any());
+        assertThat(builderReadingsCaptor.getValue())
+                .containsExactly(smoothedClearsNothing, smoothedRaisesPressure, smoothedClearsPressure);
     }
 
     @Test
@@ -237,6 +257,17 @@ class ProcessTelemetryServiceTest {
         assertThat(eventCaptor.getValue()).hasSize(1);
         assertThat(eventCaptor.getValue().get(0).getRule()).isEqualTo(AlertRule.MAX_PRESSURE);
         assertThat(((AlertRaisedEvent) eventCaptor.getValue().get(0)).getSeverity()).isEqualTo(AlertSeverity.WARNING);
+    }
+
+    @Test
+    void shouldNotSmoothDuplicateTelemetry() {
+        TelemetryReading reading = reading("profile-valid-1", 1, 8.6, 41.2, 37);
+        when(telemetryReadingPort.saveAllIfNotExists(any()))
+                .thenReturn(Collections.singletonMap(reading.identity(), SaveTelemetryResult.DUPLICATE));
+
+        service.processBatch(Collections.singletonList(reading));
+
+        verify(telemetrySmoothingService, never()).smooth(any());
     }
 
     private TelemetryReading reading(String deviceId, long sequenceNumber, double pressure, double temperature, int battery) {

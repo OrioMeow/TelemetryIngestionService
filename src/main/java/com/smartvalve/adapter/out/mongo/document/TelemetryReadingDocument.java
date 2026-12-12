@@ -12,6 +12,7 @@ import java.time.Instant;
 @Document("telemetry_readings")
 @CompoundIndexes({
         @CompoundIndex(name = "uk_device_sequence", def = "{'deviceId': 1, 'sequenceNumber': 1}", unique = true),
+        @CompoundIndex(name = "idx_device_sequence", def = "{'deviceId': 1, 'sequenceNumber': -1}"),
         @CompoundIndex(name = "idx_device_timestamp", def = "{'deviceId': 1, 'timestamp': 1}")
 })
 public class TelemetryReadingDocument {

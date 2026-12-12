@@ -39,6 +39,10 @@ class ProcessTelemetryServiceMetricsTest {
     private AlertStatePort alertStatePort;
     @Mock
     private AlertEventPublisherPort alertEventPublisherPort;
+    @Mock
+    private TelemetrySmoothingService telemetrySmoothingService;
+    @Mock
+    private AlertTransitionService alertTransitionService;
 
     private ProcessTelemetryService service;
     private SimpleMeterRegistry meterRegistry;
@@ -51,7 +55,12 @@ class ProcessTelemetryServiceMetricsTest {
         ReflectionTestUtils.setField(service, "telemetryReadingPort", telemetryReadingPort);
         ReflectionTestUtils.setField(service, "alertStatePort", alertStatePort);
         ReflectionTestUtils.setField(service, "alertEventPublisherPort", alertEventPublisherPort);
+        ReflectionTestUtils.setField(service, "telemetrySmoothingService", telemetrySmoothingService);
+        ReflectionTestUtils.setField(service, "alertTransitionService", alertTransitionService);
         ReflectionTestUtils.setField(service, "metrics", new SmartValveMetrics(meterRegistry));
+        when(telemetrySmoothingService.smooth(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(alertTransitionService.calculate(any(), any(), any())).thenAnswer(invocation ->
+                new AlertTransitionService().calculate(invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
     }
 
     @Test

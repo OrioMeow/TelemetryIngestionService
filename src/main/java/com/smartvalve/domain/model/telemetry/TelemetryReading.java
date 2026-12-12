@@ -9,14 +9,14 @@ public class TelemetryReading {
     private long sequenceNumber;
     private double pressureBar;
     private double temperatureCelsius;
-    private int batteryPercent;
+    private double batteryPercent;
     private Instant receivedAt;
 
     public TelemetryReading() {
     }
 
     public TelemetryReading(String deviceId, Instant timestamp, long sequenceNumber, double pressureBar,
-                            double temperatureCelsius, int batteryPercent, Instant receivedAt) {
+                            double temperatureCelsius, double batteryPercent, Instant receivedAt) {
         this.deviceId = deviceId;
         this.timestamp = timestamp;
         this.sequenceNumber = sequenceNumber;
@@ -66,11 +66,11 @@ public class TelemetryReading {
         this.temperatureCelsius = temperatureCelsius;
     }
 
-    public int getBatteryPercent() {
+    public double getBatteryPercent() {
         return batteryPercent;
     }
 
-    public void setBatteryPercent(int batteryPercent) {
+    public void setBatteryPercent(double batteryPercent) {
         this.batteryPercent = batteryPercent;
     }
 

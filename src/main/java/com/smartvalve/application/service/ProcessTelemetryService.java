@@ -2,7 +2,6 @@ package com.smartvalve.application.service;
 
 import com.smartvalve.config.observability.SmartValveMetrics;
 import com.smartvalve.domain.enums.AlertRule;
-import com.smartvalve.domain.enums.AlertStatus;
 import com.smartvalve.domain.enums.SaveTelemetryResult;
 import com.smartvalve.domain.model.alertevent.AlertEvent;
 import com.smartvalve.domain.model.alertstate.AlertState;
@@ -17,20 +16,17 @@ import com.smartvalve.domain.port.out.AlertEventPublisherPort;
 import com.smartvalve.domain.port.out.AlertStatePort;
 import com.smartvalve.domain.port.out.DeviceProfilePort;
 import com.smartvalve.domain.port.out.TelemetryReadingPort;
-import com.smartvalve.domain.service.AlertEvaluationService;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.Comparator;
 import java.util.stream.Collectors;
 
 import static com.smartvalve.domain.enums.InvalidMessageReason.DEVICE_PROFILE_NOT_FOUND;
@@ -50,8 +46,10 @@ public class ProcessTelemetryService implements TelemetryProcessorPort {
     private AlertEventPublisherPort alertEventPublisherPort;
     @Resource
     private SmartValveMetrics metrics;
-
-    private final AlertEvaluationService alertEvaluationService = new AlertEvaluationService();
+    @Resource
+    private TelemetrySmoothingService telemetrySmoothingService;
+    @Resource
+    private AlertTransitionService alertTransitionService;
 
     @Override
     public void processBatch(List<TelemetryReading> readings) {
@@ -76,9 +74,10 @@ public class ProcessTelemetryService implements TelemetryProcessorPort {
             return;
         }
 
-        Set<AlertStateKey> stateKeys = buildStateKeys(createdReadings);
+        List<TelemetryReading> evaluationReadings = telemetrySmoothingService.smooth(createdReadings);
+        Set<AlertStateKey> stateKeys = buildStateKeys(evaluationReadings);
         Map<AlertStateKey, AlertState> existingStates = alertStatePort.findByKeys(stateKeys);
-        List<AlertStateTransition> transitions = buildTransitions(createdReadings, profiles, existingStates);
+        List<AlertStateTransition> transitions = alertTransitionService.calculate(evaluationReadings, profiles, existingStates);
         if (CollectionUtils.isEmpty(transitions)) {
             return;
         }
@@ -133,34 +132,4 @@ public class ProcessTelemetryService implements TelemetryProcessorPort {
         return keys;
     }
 
-    private List<AlertStateTransition> buildTransitions(List<TelemetryReading> readings,
-                                                        Map<String, DeviceProfile> profiles,
-                                                        Map<AlertStateKey, AlertState> existingStates) {
-        List<AlertStateTransition> transitions = new ArrayList<>();
-        List<TelemetryReading> orderedReadings = readings.stream()
-                .sorted(Comparator.comparing(TelemetryReading::getDeviceId)
-                        .thenComparingLong(TelemetryReading::getSequenceNumber)
-                        .thenComparing(TelemetryReading::getTimestamp)).toList();
-        Map<AlertStateKey, AlertStatus> workingStatuses = existingStates.entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getStatus()));
-
-        for (TelemetryReading reading : orderedReadings) {
-            Map<AlertRule, AlertStatus> currentStatuses = currentStatuses(reading.getDeviceId(), workingStatuses);
-            List<AlertStateTransition> readingTransitions = alertEvaluationService.evaluate(
-                    reading, profiles.get(reading.getDeviceId()), currentStatuses);
-            transitions.addAll(readingTransitions);
-            for (AlertStateTransition transition : readingTransitions) {
-                workingStatuses.put(transition.getKey(), transition.getTargetStatus());
-            }
-        }
-        return transitions;
-    }
-
-    private Map<AlertRule, AlertStatus> currentStatuses(String deviceId, Map<AlertStateKey, AlertStatus> workingStatuses) {
-        Map<AlertRule, AlertStatus> statuses = new EnumMap<>(AlertRule.class);
-        for (AlertRule rule : AlertRule.values()) {
-            statuses.put(rule, workingStatuses.getOrDefault(new AlertStateKey(deviceId, rule), AlertStatus.OK));
-        }
-        return statuses;
-    }
 }

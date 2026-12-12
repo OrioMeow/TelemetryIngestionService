@@ -2,6 +2,7 @@ package com.smartvalve.adapter.out.mongo.adapter;
 
 import com.mongodb.bulk.BulkWriteResult;
 import com.mongodb.bulk.BulkWriteUpsert;
+import com.smartvalve.adapter.out.mongo.document.TelemetryReadingDocument;
 import com.smartvalve.domain.enums.SaveTelemetryResult;
 import com.smartvalve.domain.model.telemetry.TelemetryIdentity;
 import com.smartvalve.domain.model.telemetry.TelemetryReading;
@@ -12,6 +13,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.Resource;
@@ -62,5 +64,31 @@ public class TelemetryReadingMongoAdapter implements TelemetryReadingPort {
                     : SaveTelemetryResult.DUPLICATE);
         }
         return results;
+    }
+
+    @Override
+    public List<TelemetryReading> findLatestByDeviceIdAndSequenceNumber(String deviceId, long sequenceNumber, int limit) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        Query query = Query.query(Criteria
+                        .where("deviceId").is(deviceId)
+                        .and("sequenceNumber").lte(sequenceNumber))
+                .with(Sort.by(Sort.Direction.DESC, "sequenceNumber"))
+                .limit(limit);
+        return mongoTemplate.find(query, TelemetryReadingDocument.class).stream()
+                .map(this::toDomain)
+                .collect(Collectors.toList());
+    }
+
+    private TelemetryReading toDomain(TelemetryReadingDocument document) {
+        return new TelemetryReading(
+                document.getDeviceId(),
+                document.getTimestamp(),
+                document.getSequenceNumber(),
+                document.getPressureBar(),
+                document.getTemperatureCelsius(),
+                document.getBatteryPercent(),
+                document.getReceivedAt());
     }
 }

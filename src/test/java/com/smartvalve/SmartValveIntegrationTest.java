@@ -199,6 +199,32 @@ class SmartValveIntegrationTest {
     }
 
     @Test
+    void shouldSuppressSpikeWhenFullRollingWindowAverageIsNormal() throws Exception {
+        try (KafkaProducer<String, String> producer = producer();
+             KafkaConsumer<String, String> alertConsumer = alertConsumer()) {
+            subscribeToAlertsFromNow(alertConsumer);
+
+            for (int sequenceNumber = 1; sequenceNumber <= 4; sequenceNumber++) {
+                producer.send(new ProducerRecord<>("valve.telemetry", "valve-1042", """
+                        {"deviceId":"valve-1042","timestamp":"2026-09-04T10:15:30Z","sequenceNumber":%d,
+                        "pressureBar":6.0,"temperatureCelsius":41.2,"batteryPercent":37}
+                        """.formatted(sequenceNumber))).get();
+            }
+            awaitTelemetryCount(4);
+            assertNoAlertPublished(alertConsumer);
+
+            producer.send(new ProducerRecord<>("valve.telemetry", "valve-1042", """
+                    {"deviceId":"valve-1042","timestamp":"2026-09-04T10:20:00Z","sequenceNumber":5,
+                    "pressureBar":10.0,"temperatureCelsius":41.2,"batteryPercent":37}
+                    """)).get();
+
+            awaitTelemetryCount(5);
+            assertNoAlertPublished(alertConsumer);
+            Assertions.assertThat(mongoTemplate.getCollection("alert_states").countDocuments()).isZero();
+        }
+    }
+
+    @Test
     void shouldPublishAlertsForMultipleBreachedRules() throws Exception {
         try (KafkaProducer<String, String> producer = producer();
              KafkaConsumer<String, String> alertConsumer = alertConsumer()) {
