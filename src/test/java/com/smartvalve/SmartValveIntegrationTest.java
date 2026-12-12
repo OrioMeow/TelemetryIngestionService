@@ -74,7 +74,7 @@ class SmartValveIntegrationTest {
 
             ConsumerRecord<String, String> raised =
                     KafkaTestUtils.getSingleRecord(alertConsumer, "valve.alerts", Duration.ofSeconds(20));
-            Assertions.assertThat(raised.value()).contains("ALERT_RAISED", "MAX_PRESSURE");
+            Assertions.assertThat(raised.value()).contains("ALERT_RAISED", "MAX_PRESSURE", "WARNING");
             awaitTelemetryCount(1);
 
             producer.send(new ProducerRecord<>("valve.telemetry", "valve-1042", """
@@ -90,7 +90,7 @@ class SmartValveIntegrationTest {
                     """)).get();
             ConsumerRecord<String, String> cleared =
                     KafkaTestUtils.getSingleRecord(alertConsumer, "valve.alerts", Duration.ofSeconds(20));
-            Assertions.assertThat(cleared.value()).contains("ALERT_CLEARED", "MAX_PRESSURE");
+            Assertions.assertThat(cleared.value()).contains("ALERT_CLEARED", "MAX_PRESSURE", "NONE");
             awaitTelemetryCount(2);
         }
     }
@@ -213,9 +213,9 @@ class SmartValveIntegrationTest {
             Assertions.assertThat(alerts.records("valve.alerts"))
                     .extracting(ConsumerRecord::value)
                     .hasSize(3)
-                    .anySatisfy(value -> Assertions.assertThat(value).contains("ALERT_RAISED", "MAX_PRESSURE"))
-                    .anySatisfy(value -> Assertions.assertThat(value).contains("ALERT_RAISED", "MAX_TEMPERATURE"))
-                    .anySatisfy(value -> Assertions.assertThat(value).contains("ALERT_RAISED", "MIN_BATTERY"));
+                    .anySatisfy(value -> Assertions.assertThat(value).contains("ALERT_RAISED", "MAX_PRESSURE", "CRITICAL"))
+                    .anySatisfy(value -> Assertions.assertThat(value).contains("ALERT_RAISED", "MAX_TEMPERATURE", "CRITICAL"))
+                    .anySatisfy(value -> Assertions.assertThat(value).contains("ALERT_RAISED", "MIN_BATTERY", "CRITICAL"));
             awaitTelemetryCount(1);
         }
     }

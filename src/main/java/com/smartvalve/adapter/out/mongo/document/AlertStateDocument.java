@@ -1,6 +1,7 @@
 package com.smartvalve.adapter.out.mongo.document;
 
 import com.smartvalve.domain.enums.AlertRule;
+import com.smartvalve.domain.enums.AlertSeverity;
 import com.smartvalve.domain.enums.AlertStatus;
 import lombok.Data;
 import org.springframework.data.annotation.Id;
@@ -20,6 +21,7 @@ public class AlertStateDocument {
     private AlertStatus status;
     private Double lastValue;
     private Double threshold;
+    private AlertSeverity lastSeverity;
     private Long lastSequenceNumber;
     private Instant lastTelemetryTimestamp;
     private String lastTransitionId;

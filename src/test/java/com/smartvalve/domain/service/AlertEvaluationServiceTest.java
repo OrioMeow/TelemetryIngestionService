@@ -1,6 +1,7 @@
 package com.smartvalve.domain.service;
 
 import com.smartvalve.domain.enums.AlertRule;
+import com.smartvalve.domain.enums.AlertSeverity;
 import com.smartvalve.domain.enums.AlertStatus;
 import com.smartvalve.domain.model.alertevent.AlertClearedEvent;
 import com.smartvalve.domain.model.alertevent.AlertRaisedEvent;
@@ -48,7 +49,9 @@ class AlertEvaluationServiceTest {
         assertThat(transition.getKey().getRule()).isEqualTo(AlertRule.MAX_PRESSURE);
         assertThat(transition.getOriginalStatus()).isEqualTo(AlertStatus.OK);
         assertThat(transition.getTargetStatus()).isEqualTo(AlertStatus.ALERTING);
+        assertThat(transition.getSeverity()).isEqualTo(AlertSeverity.WARNING);
         assertThat(transition.getEvent()).isInstanceOf(AlertRaisedEvent.class);
+        assertThat(((AlertRaisedEvent) transition.getEvent()).getSeverity()).isEqualTo(AlertSeverity.WARNING);
     }
 
     @Test
@@ -75,7 +78,9 @@ class AlertEvaluationServiceTest {
         assertThat(transition.getKey().getRule()).isEqualTo(AlertRule.MAX_PRESSURE);
         assertThat(transition.getOriginalStatus()).isEqualTo(AlertStatus.ALERTING);
         assertThat(transition.getTargetStatus()).isEqualTo(AlertStatus.OK);
+        assertThat(transition.getSeverity()).isEqualTo(AlertSeverity.NONE);
         assertThat(transition.getEvent()).isInstanceOf(AlertClearedEvent.class);
+        assertThat(((AlertClearedEvent) transition.getEvent()).getSeverity()).isEqualTo(AlertSeverity.NONE);
     }
 
     @Test
@@ -87,6 +92,38 @@ class AlertEvaluationServiceTest {
         assertThat(transitions).hasSize(2);
         assertThat(transitions).extracting(transition -> transition.getKey().getRule())
                 .containsExactlyInAnyOrder(AlertRule.MAX_TEMPERATURE, AlertRule.MIN_BATTERY);
+        assertThat(transitions).extracting(AlertStateTransition::getSeverity)
+                .containsOnly(AlertSeverity.CRITICAL);
+    }
+
+    @Test
+    void shouldUseCriticalSeverityWhenAllRulesAreBreached() {
+        TelemetryReading reading = reading(8.6, 61.0, 10);
+
+        List<AlertStateTransition> transitions = service.evaluate(reading, profile, Collections.emptyMap());
+
+        assertThat(transitions).hasSize(3);
+        assertThat(transitions).extracting(AlertStateTransition::getSeverity)
+                .containsOnly(AlertSeverity.CRITICAL);
+        assertThat(transitions).extracting(transition -> ((AlertRaisedEvent) transition.getEvent()).getSeverity())
+                .containsOnly(AlertSeverity.CRITICAL);
+    }
+
+    @Test
+    void shouldClearWithWarningSeverityWhenAnotherRuleRemainsBreached() {
+        TelemetryReading reading = reading(7.0, 61.0, 37);
+        Map<AlertRule, AlertStatus> statuses = new EnumMap<>(AlertRule.class);
+        statuses.put(AlertRule.MAX_PRESSURE, AlertStatus.ALERTING);
+        statuses.put(AlertRule.MAX_TEMPERATURE, AlertStatus.ALERTING);
+
+        List<AlertStateTransition> transitions = service.evaluate(reading, profile, statuses);
+
+        assertThat(transitions).hasSize(1);
+        AlertStateTransition transition = transitions.get(0);
+        assertThat(transition.getKey().getRule()).isEqualTo(AlertRule.MAX_PRESSURE);
+        assertThat(transition.getTargetStatus()).isEqualTo(AlertStatus.OK);
+        assertThat(transition.getSeverity()).isEqualTo(AlertSeverity.WARNING);
+        assertThat(((AlertClearedEvent) transition.getEvent()).getSeverity()).isEqualTo(AlertSeverity.WARNING);
     }
 
     private TelemetryReading reading(double pressure, double temperature, int battery) {

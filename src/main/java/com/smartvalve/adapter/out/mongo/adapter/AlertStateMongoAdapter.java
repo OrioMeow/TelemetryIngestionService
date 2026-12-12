@@ -97,6 +97,7 @@ public class AlertStateMongoAdapter implements AlertStatePort {
                 .set("status", transition.getTargetStatus())
                 .set("lastValue", transition.getValue())
                 .set("threshold", transition.getThreshold())
+                .set("lastSeverity", transition.getSeverity())
                 .set("lastSequenceNumber", transition.getSequenceNumber())
                 .set("lastTelemetryTimestamp", transition.getEvent().getEventTime())
                 .set("lastTransitionId", generateTransitionId(transition))
@@ -116,6 +117,7 @@ public class AlertStateMongoAdapter implements AlertStatePort {
                 document.getStatus(),
                 document.getLastValue(),
                 document.getThreshold(),
+                document.getLastSeverity(),
                 document.getLastSequenceNumber(),
                 document.getLastTelemetryTimestamp(),
                 document.getUpdatedAt());

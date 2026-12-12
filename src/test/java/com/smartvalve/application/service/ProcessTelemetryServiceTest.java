@@ -3,8 +3,10 @@ package com.smartvalve.application.service;
 import com.smartvalve.config.observability.SmartValveMetrics;
 import com.smartvalve.domain.enums.AlertEventType;
 import com.smartvalve.domain.enums.AlertRule;
+import com.smartvalve.domain.enums.AlertSeverity;
 import com.smartvalve.domain.enums.SaveTelemetryResult;
 import com.smartvalve.domain.model.alertevent.AlertEvent;
+import com.smartvalve.domain.model.alertevent.AlertRaisedEvent;
 import com.smartvalve.domain.model.alertstate.AlertStateTransition;
 import com.smartvalve.domain.model.alertstate.AlertStateUpdateResult;
 import com.smartvalve.domain.model.deviceprofile.DeviceProfile;
@@ -126,6 +128,7 @@ class ProcessTelemetryServiceTest {
         assertThat(eventCaptor.getValue()).extracting(AlertEvent::getDeviceId).containsExactly("profile-valid-1");
         assertThat(eventCaptor.getValue()).extracting(AlertEvent::getRule).containsExactly(AlertRule.MAX_PRESSURE);
         assertThat(eventCaptor.getValue()).extracting(AlertEvent::getEventType).containsExactly(AlertEventType.ALERT_RAISED);
+        assertThat(((AlertRaisedEvent) eventCaptor.getValue().get(0)).getSeverity()).isEqualTo(AlertSeverity.WARNING);
     }
 
     @Test
@@ -233,6 +236,7 @@ class ProcessTelemetryServiceTest {
         verify(alertEventPublisherPort).publishAll(eventCaptor.capture());
         assertThat(eventCaptor.getValue()).hasSize(1);
         assertThat(eventCaptor.getValue().get(0).getRule()).isEqualTo(AlertRule.MAX_PRESSURE);
+        assertThat(((AlertRaisedEvent) eventCaptor.getValue().get(0)).getSeverity()).isEqualTo(AlertSeverity.WARNING);
     }
 
     private TelemetryReading reading(String deviceId, long sequenceNumber, double pressure, double temperature, int battery) {

@@ -2,6 +2,7 @@ package com.smartvalve.domain.model.alertevent;
 
 import com.smartvalve.domain.enums.AlertEventType;
 import com.smartvalve.domain.enums.AlertRule;
+import com.smartvalve.domain.enums.AlertSeverity;
 
 import java.time.Instant;
 
@@ -9,14 +10,16 @@ public class AlertClearedEvent implements AlertEvent {
 
     private String deviceId;
     private AlertRule rule;
+    private AlertSeverity severity;
     private Instant clearedAt;
 
     public AlertClearedEvent() {
     }
 
-    public AlertClearedEvent(String deviceId, AlertRule rule, Instant clearedAt) {
+    public AlertClearedEvent(String deviceId, AlertRule rule, AlertSeverity severity, Instant clearedAt) {
         this.deviceId = deviceId;
         this.rule = rule;
+        this.severity = severity;
         this.clearedAt = clearedAt;
     }
 
@@ -36,6 +39,14 @@ public class AlertClearedEvent implements AlertEvent {
 
     public void setRule(AlertRule rule) {
         this.rule = rule;
+    }
+
+    public AlertSeverity getSeverity() {
+        return severity;
+    }
+
+    public void setSeverity(AlertSeverity severity) {
+        this.severity = severity;
     }
 
     public Instant getClearedAt() {

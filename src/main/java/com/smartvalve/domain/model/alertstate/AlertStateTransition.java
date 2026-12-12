@@ -1,6 +1,7 @@
 package com.smartvalve.domain.model.alertstate;
 
 import com.smartvalve.domain.enums.AlertStatus;
+import com.smartvalve.domain.enums.AlertSeverity;
 import com.smartvalve.domain.model.alertevent.AlertEvent;
 
 public class AlertStateTransition {
@@ -11,19 +12,22 @@ public class AlertStateTransition {
     private double value;
     private double threshold;
     private long sequenceNumber;
+    private AlertSeverity severity;
     private AlertEvent event;
 
     public AlertStateTransition() {
     }
 
     public AlertStateTransition(AlertStateKey key, AlertStatus originalStatus, AlertStatus targetStatus,
-                                double value, double threshold, long sequenceNumber, AlertEvent event) {
+                                double value, double threshold, long sequenceNumber,
+                                AlertSeverity severity, AlertEvent event) {
         this.key = key;
         this.originalStatus = originalStatus;
         this.targetStatus = targetStatus;
         this.value = value;
         this.threshold = threshold;
         this.sequenceNumber = sequenceNumber;
+        this.severity = severity;
         this.event = event;
     }
 
@@ -73,6 +77,14 @@ public class AlertStateTransition {
 
     public void setSequenceNumber(long sequenceNumber) {
         this.sequenceNumber = sequenceNumber;
+    }
+
+    public AlertSeverity getSeverity() {
+        return severity;
+    }
+
+    public void setSeverity(AlertSeverity severity) {
+        this.severity = severity;
     }
 
     public AlertEvent getEvent() {

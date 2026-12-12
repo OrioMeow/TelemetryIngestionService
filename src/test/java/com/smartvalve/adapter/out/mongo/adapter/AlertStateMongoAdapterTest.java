@@ -3,6 +3,7 @@ package com.smartvalve.adapter.out.mongo.adapter;
 import com.mongodb.client.result.UpdateResult;
 import com.smartvalve.adapter.out.mongo.document.AlertStateDocument;
 import com.smartvalve.domain.enums.AlertRule;
+import com.smartvalve.domain.enums.AlertSeverity;
 import com.smartvalve.domain.enums.AlertStatus;
 import com.smartvalve.domain.model.alertevent.AlertClearedEvent;
 import com.smartvalve.domain.model.alertevent.AlertRaisedEvent;
@@ -50,6 +51,20 @@ class AlertStateMongoAdapterTest {
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).isUpdated()).isTrue();
+    }
+
+    @Test
+    void shouldWriteLastSeverityWhenTransitionIsApplied() {
+        AlertStateTransition transition = raisedTransition(1);
+        when(mongoTemplate.upsert(any(Query.class), any(Update.class), eq(AlertStateDocument.class)))
+                .thenReturn(UpdateResult.acknowledged(0, 0L, new BsonString("state-id")));
+
+        adapter.updateAllIfCurrent(Collections.singletonList(transition));
+
+        org.mockito.ArgumentCaptor<Update> updateCaptor = org.mockito.ArgumentCaptor.forClass(Update.class);
+        verify(mongoTemplate).upsert(any(Query.class), updateCaptor.capture(), eq(AlertStateDocument.class));
+        org.bson.Document set = updateCaptor.getValue().getUpdateObject().get("$set", org.bson.Document.class);
+        assertThat(set.get("lastSeverity")).isEqualTo(AlertSeverity.WARNING);
     }
 
     @Test
@@ -112,7 +127,9 @@ class AlertStateMongoAdapterTest {
                 8.6,
                 8.0,
                 sequenceNumber,
-                new AlertRaisedEvent("valve-1042", AlertRule.MAX_PRESSURE, 8.6, 8.0, eventTime));
+                AlertSeverity.WARNING,
+                new AlertRaisedEvent("valve-1042", AlertRule.MAX_PRESSURE, 8.6, 8.0,
+                        AlertSeverity.WARNING, eventTime));
     }
 
     private AlertStateTransition clearedTransition(long sequenceNumber) {
@@ -124,7 +141,8 @@ class AlertStateMongoAdapterTest {
                 7.0,
                 8.0,
                 sequenceNumber,
-                new AlertClearedEvent("valve-1042", AlertRule.MAX_PRESSURE, eventTime));
+                AlertSeverity.NONE,
+                new AlertClearedEvent("valve-1042", AlertRule.MAX_PRESSURE, AlertSeverity.NONE, eventTime));
     }
 
     private AlertStateKey key() {
